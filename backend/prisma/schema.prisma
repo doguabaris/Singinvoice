@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Customer {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(120)
+  email     String    @unique @db.VarChar(190)
+  phone     String?   @db.VarChar(40)
+  address   String?   @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  invoices  Invoice[]
+
+  @@map("customers")
+}
+
+model Invoice {
+  id            Int           @id @default(autoincrement())
+  invoiceNumber String        @unique @map("invoice_number") @db.VarChar(50)
+  issueDate     DateTime      @map("issue_date") @db.Date
+  dueDate       DateTime      @map("due_date") @db.Date
+  totalAmount   Decimal       @map("total_amount") @db.Decimal(12, 2)
+  status        InvoiceStatus @default(UNPAID)
+  customerId    Int           @map("customer_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  items         InvoiceItem[]
+
+  @@index([customerId])
+  @@map("invoices")
+}
+
+model CatalogItem {
+  id           Int             @id @default(autoincrement())
+  name         String          @unique @db.VarChar(120)
+  description  String?         @db.VarChar(500)
+  type         CatalogItemType
+  unitPrice    Decimal         @map("unit_price") @db.Decimal(12, 2)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  invoiceItems InvoiceItem[]
+
+  @@map("catalog_items")
+}
+
+model InvoiceItem {
+  id            Int             @id @default(autoincrement())
+  itemName      String          @map("item_name") @db.VarChar(120)
+  itemType      CatalogItemType @map("item_type")
+  quantity      Decimal         @db.Decimal(10, 2)
+  unitPrice     Decimal         @map("unit_price") @db.Decimal(12, 2)
+  lineTotal     Decimal         @map("line_total") @db.Decimal(12, 2)
+  invoiceId     Int             @map("invoice_id")
+  catalogItemId Int?            @map("catalog_item_id")
+  invoice       Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  catalogItem   CatalogItem?    @relation(fields: [catalogItemId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([invoiceId])
+  @@index([catalogItemId])
+  @@map("invoice_items")
+}
+
+model CompanySettings {
+  id          Int      @id @default(1)
+  companyName String   @map("company_name") @db.VarChar(160)
+  email       String?  @db.VarChar(190)
+  phone       String?  @db.VarChar(40)
+  address     String?  @db.VarChar(500)
+  taxNumber   String?  @map("tax_number") @db.VarChar(80)
+  currency    String   @default("EUR") @db.VarChar(3)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("company_settings")
+}
+
+enum InvoiceStatus {
+  PAID
+  UNPAID
+  CANCELLED
+}
+
+enum CatalogItemType {
+  PRODUCT
+  SERVICE
+}
